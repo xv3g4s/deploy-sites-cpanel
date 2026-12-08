@@ -1,0 +1,22 @@
+# Copie para .github/workflows/publicar-cpanel.yml no repo do site e ajuste o `with:`.
+# Segredos do repo: CPANEL_HOST, CPANEL_USER, CPANEL_TOKEN.
+name: Publicar no cPanel
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: publicar o HEAD da main ou voltar o último deploy
+        type: choice
+        options: [publicar, voltar]
+        default: publicar
+jobs:
+  cpanel:
+    uses: xv3g4s/deploy-sites-cpanel/.github/workflows/publicar.yml@main
+    with:
+      dominio: exemplo.com.br
+      pasta: public
+      caminhos: "/"
+      acao: ${{ inputs.acao || 'publicar' }}
+    secrets: inherit

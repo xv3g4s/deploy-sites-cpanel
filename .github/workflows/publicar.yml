@@ -1,0 +1,89 @@
+# Workflow reutilizável: publica um site estático no cPanel da HostGator.
+# Cada repo de site chama com ~15 linhas (modelo em exemplo/chamada.yml).
+name: Publicar no cPanel
+
+on:
+  workflow_call:
+    inputs:
+      dominio:
+        description: domínio do site no cPanel (a pasta é lida do cPanel, nunca adivinhada)
+        required: true
+        type: string
+      pasta:
+        description: pasta do repo que vai para o ar
+        type: string
+        default: public
+      subpasta:
+        description: caminho abaixo da raiz do domínio (vazio = raiz)
+        type: string
+        default: ""
+      build:
+        description: comando de build antes de publicar (vazio = sem build)
+        type: string
+        default: ""
+      caminhos:
+        description: caminhos do smoke, separados por espaço; cada um precisa dar HTTP 200
+        type: string
+        default: "/"
+      ignorar:
+        description: nomes/padrões que não vão para o ar
+        type: string
+        default: ".git .github .gitignore .cpanel.yml node_modules README.md"
+      acao:
+        description: publicar | voltar
+        type: string
+        default: publicar
+      permitir_raiz_compartilhada:
+        type: boolean
+        default: false
+      versao:
+        description: ref do deploy-sites-cpanel usada no deploy
+        type: string
+        default: main
+    secrets:
+      CPANEL_HOST:
+        required: true
+      CPANEL_USER:
+        required: true
+      CPANEL_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cpanel:
+    name: ${{ inputs.acao }} ${{ inputs.dominio }}/${{ inputs.subpasta }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # um deploy por vez em cada pasta; o seguinte espera (não cancela o que está escrevendo)
+    concurrency:
+      group: cpanel-${{ inputs.dominio }}-${{ inputs.subpasta }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: xv3g4s/deploy-sites-cpanel
+          ref: ${{ inputs.versao }}
+          path: .deploy-sites-cpanel
+      - name: build
+        if: inputs.build != '' && inputs.acao == 'publicar'
+        env:
+          BUILD: ${{ inputs.build }}
+        run: bash -euo pipefail -c "$BUILD"
+      - name: ${{ inputs.acao }}
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+          ACAO: ${{ inputs.acao }}
+          DOMINIO: ${{ inputs.dominio }}
+          PASTA: ${{ inputs.pasta }}
+          SUBPASTA: ${{ inputs.subpasta }}
+          CAMINHOS: ${{ inputs.caminhos }}
+          IGNORAR: ${{ inputs.ignorar }}
+          RAIZ_COMPARTILHADA: ${{ inputs.permitir_raiz_compartilhada && '--permitir-raiz-compartilhada' || '' }}
+        run: |
+          python3 .deploy-sites-cpanel/deploy.py "$ACAO" --dominio "$DOMINIO" --pasta "$PASTA" \
+            --subpasta "$SUBPASTA" --caminhos "$CAMINHOS" --ignorar "$IGNORAR" $RAIZ_COMPARTILHADA

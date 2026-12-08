@@ -1,0 +1,25 @@
+# Prova de ponta a ponta sem tocar em site de ninguém: publica exemplo/site numa
+# subpasta nova da conta (link.riquelmevegas.com.br/sites/_deploy-teste/) e confere
+# pelo Cloudflare. Roda a cada mudança na main e sob demanda.
+name: Teste no sandbox
+on:
+  push:
+    branches: [main]
+    paths: [deploy.py, .github/workflows/publicar.yml, .github/workflows/teste-sandbox.yml, exemplo/site/**]
+  workflow_dispatch:
+    inputs:
+      acao:
+        type: choice
+        options: [publicar, voltar]
+        default: publicar
+jobs:
+  sandbox:
+    uses: ./.github/workflows/publicar.yml
+    with:
+      dominio: link.riquelmevegas.com.br
+      subpasta: sites/_deploy-teste
+      pasta: exemplo/site
+      caminhos: "/ pagina/"
+      acao: ${{ inputs.acao || 'publicar' }}
+      versao: ${{ github.sha }}
+    secrets: inherit
