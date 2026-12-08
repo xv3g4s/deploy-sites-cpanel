@@ -251,6 +251,14 @@ class TestDeploy(unittest.TestCase):
         _, arquivos = deploy.montar_release(pasta, "info", "")
         self.assertNotIn(".deploy-sites-cpanel/deploy.py", arquivos)
 
+    def test_todo_arquivo_sobe_legivel_pelo_servidor(self):
+        pasta = site_local({"index.html": "x", "a/b.css": "y"})
+        os.chmod(os.path.join(pasta, "a/b.css"), 0o600)
+        dados, _ = deploy.montar_release(pasta, "info", "")
+        with zipfile.ZipFile(io.BytesIO(dados)) as z:
+            for zi in z.infolist():
+                self.assertEqual((zi.external_attr >> 16) & 0o777, 0o644, zi.filename)
+
     def test_pasta_sem_index_nao_publica(self):
         with self.assertRaisesRegex(deploy.Erro, "index.html"):
             deploy.montar_release(site_local({"a.css": "x"}), "info", deploy.IGNORAR_PADRAO)

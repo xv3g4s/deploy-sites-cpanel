@@ -202,9 +202,19 @@ def montar_release(pasta, info, ignorar):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in arquivos:
-            z.write(os.path.join(pasta, rel), rel)
-        z.writestr("deploy-info.txt", info)
+            with open(os.path.join(pasta, rel), "rb") as f:
+                z.writestr(_entrada(rel), f.read())
+        z.writestr(_entrada("deploy-info.txt"), info)
     return buf.getvalue(), arquivos + ["deploy-info.txt"]
+
+
+def _entrada(rel):
+    """Todo arquivo sobe 0644. O unzip do cPanel aplica a permissão do zip, e um
+    writestr sem permissão vira 0600, que o Apache não lê (403)."""
+    zi = zipfile.ZipInfo(rel, date_time=(2020, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zi.external_attr = (0o100644 & 0xFFFF) << 16
+    return zi
 
 
 def texto_info(repo, sha, execucao, quando):
